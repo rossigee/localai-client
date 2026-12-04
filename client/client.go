@@ -165,47 +165,41 @@ type AgentFolder struct {
 	State string `json:"state"`
 }
 
-// AgentBuiltins defines the action classes an agent can perform.
-type AgentBuiltins struct {
-	Files  bool `json:"files,omitempty"`
-	Addons bool `json:"addons,omitempty"`
-	Send   bool `json:"send,omitempty"`
-	Spend  bool `json:"spend,omitempty"`
-}
-
 // AgentWrite is the body that creates or replaces a saved agent.
 type AgentWrite struct {
-	Name         string            `json:"name"`
-	Description  string            `json:"description,omitempty"`
-	Instructions string            `json:"instructions,omitempty"`
-	Model        string            `json:"model,omitempty"`
-	MCPServers   []string          `json:"mcp_servers,omitempty"`
-	Addons       []string          `json:"addons,omitempty"`
-	Collections  []string          `json:"collections,omitempty"`
-	Skills       []string          `json:"skills,omitempty"`
-	Builtins     AgentBuiltins     `json:"builtins,omitempty"`
-	Network      string            `json:"network,omitempty"`
-	Folder       *AgentFolderWrite `json:"folder,omitempty"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description,omitempty"`
+	Instructions string   `json:"instructions,omitempty"`
+	Model        string   `json:"model,omitempty"`
+	MCPServers   []string `json:"mcp_servers,omitempty"`
+	Addons       []string `json:"addons,omitempty"`
+	Collections  []string `json:"collections,omitempty"`
+	Skills       []string `json:"skills,omitempty"`
+	// Builtins lists the grant names the agent holds (e.g. "act.spend"); nil
+	// leaves whatever LocalAI has stored alone.
+	Builtins []string          `json:"builtins,omitempty"`
+	Network  string            `json:"network,omitempty"`
+	Folder   *AgentFolderWrite `json:"folder,omitempty"`
 }
 
 // Agent is a saved agent as LocalAI reports it. ID identifies the agent in
 // every later call.
 type Agent struct {
-	ID           string        `json:"id"`
-	Owner        string        `json:"owner,omitempty"`
-	Name         string        `json:"name"`
-	Description  string        `json:"description"`
-	Instructions string        `json:"instructions"`
-	Model        string        `json:"model,omitempty"`
-	MCPServers   []string      `json:"mcp_servers"`
-	Addons       []string      `json:"addons"`
-	Collections  []string      `json:"collections"`
-	Skills       []string      `json:"skills"`
-	Builtins     AgentBuiltins `json:"builtins,omitempty"`
-	Network      string        `json:"network"`
-	Folder       *AgentFolder  `json:"folder,omitempty"`
-	Created      time.Time     `json:"created"`
-	Updated      time.Time     `json:"updated"`
+	ID           string       `json:"id"`
+	Owner        string       `json:"owner,omitempty"`
+	Name         string       `json:"name"`
+	Description  string       `json:"description"`
+	Instructions string       `json:"instructions"`
+	Model        string       `json:"model,omitempty"`
+	MCPServers   []string     `json:"mcp_servers"`
+	Addons       []string     `json:"addons"`
+	Collections  []string     `json:"collections"`
+	Skills       []string     `json:"skills"`
+	Builtins     []string     `json:"builtins,omitempty"`
+	Network      string       `json:"network"`
+	Folder       *AgentFolder `json:"folder,omitempty"`
+	Created      time.Time    `json:"created"`
+	Updated      time.Time    `json:"updated"`
 }
 
 // ListAgents returns the saved agents of the API key's user. When userID is

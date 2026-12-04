@@ -190,18 +190,25 @@ func TestCreateAgentSendsWriteBody(t *testing.T) {
 		if body["name"] != "reviewer" || body["model"] != "m1" {
 			t.Errorf("body = %v, want name and model", body)
 		}
+		acts, _ := body["builtins"].([]any)
+		if len(acts) != 1 || acts[0] != "act.spend" {
+			t.Errorf("builtins = %v, want [act.spend]", body["builtins"])
+		}
 		if _, ok := body["kb"]; ok {
 			t.Errorf("body carries a kb key, which the chats API does not have")
 		}
 		w.WriteHeader(http.StatusCreated)
-		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","model":"m1"}`)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","model":"m1","builtins":["act.spend"]}`)
 	})
-	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Model: "m1", Collections: []string{"docs"}}, "")
+	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Model: "m1", Collections: []string{"docs"}, Builtins: []string{"act.spend"}}, "")
 	if err != nil {
 		t.Fatalf("CreateAgent: %v", err)
 	}
 	if out.ID != "a2" {
 		t.Errorf("ID = %q, want a2", out.ID)
+	}
+	if len(out.Builtins) != 1 || out.Builtins[0] != "act.spend" {
+		t.Errorf("Builtins = %v, want [act.spend]", out.Builtins)
 	}
 }
 

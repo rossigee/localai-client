@@ -177,29 +177,35 @@ type AgentWrite struct {
 	Skills       []string `json:"skills,omitempty"`
 	// Builtins lists the grant names the agent holds (e.g. "act.spend"); nil
 	// leaves whatever LocalAI has stored alone.
-	Builtins []string          `json:"builtins,omitempty"`
-	Network  string            `json:"network,omitempty"`
-	Folder   *AgentFolderWrite `json:"folder,omitempty"`
+	Builtins []string `json:"builtins,omitempty"`
+	// Connections maps add-on IDs to connector binding IDs the agent's chats
+	// may use. A nil pointer omits the field and keeps LocalAI's stored set;
+	// a non-nil pointer (including to an empty map) is sent — an empty map
+	// clears them.
+	Connections *map[string][]string `json:"connections,omitempty"`
+	Network     string               `json:"network,omitempty"`
+	Folder      *AgentFolderWrite    `json:"folder,omitempty"`
 }
 
 // Agent is a saved agent as LocalAI reports it. ID identifies the agent in
 // every later call.
 type Agent struct {
-	ID           string       `json:"id"`
-	Owner        string       `json:"owner,omitempty"`
-	Name         string       `json:"name"`
-	Description  string       `json:"description"`
-	Instructions string       `json:"instructions"`
-	Model        string       `json:"model,omitempty"`
-	MCPServers   []string     `json:"mcp_servers"`
-	Addons       []string     `json:"addons"`
-	Collections  []string     `json:"collections"`
-	Skills       []string     `json:"skills"`
-	Builtins     []string     `json:"builtins,omitempty"`
-	Network      string       `json:"network"`
-	Folder       *AgentFolder `json:"folder,omitempty"`
-	Created      time.Time    `json:"created"`
-	Updated      time.Time    `json:"updated"`
+	ID           string              `json:"id"`
+	Owner        string              `json:"owner,omitempty"`
+	Name         string              `json:"name"`
+	Description  string              `json:"description"`
+	Instructions string              `json:"instructions"`
+	Model        string              `json:"model,omitempty"`
+	MCPServers   []string            `json:"mcp_servers"`
+	Addons       []string            `json:"addons"`
+	Collections  []string            `json:"collections"`
+	Skills       []string            `json:"skills"`
+	Builtins     []string            `json:"builtins,omitempty"`
+	Connections  map[string][]string `json:"connections,omitempty"`
+	Network      string              `json:"network"`
+	Folder       *AgentFolder        `json:"folder,omitempty"`
+	Created      time.Time           `json:"created"`
+	Updated      time.Time           `json:"updated"`
 }
 
 // ListAgents returns the saved agents of the API key's user. When userID is

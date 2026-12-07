@@ -212,6 +212,69 @@ func TestCreateAgentSendsWriteBody(t *testing.T) {
 	}
 }
 
+func TestCreateAgentSendsConnections(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok {
+			t.Fatalf("connections = %v, want object", body["connections"])
+		}
+		mail, _ := conns["mail"].([]any)
+		if len(mail) != 1 || mail[0] != "b1" {
+			t.Errorf("connections.mail = %v, want [b1]", conns["mail"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","connections":{"mail":["b1"]}}`)
+	})
+	conns := map[string][]string{"mail": {"b1"}}
+	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Connections: &conns}, "")
+	if err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+	if got := out.Connections["mail"]; len(got) != 1 || got[0] != "b1" {
+		t.Errorf("Connections = %v, want mail:[b1]", out.Connections)
+	}
+}
+
+func TestCreateAgentSendsEmptyConnectionsToClear(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok || len(conns) != 0 {
+			t.Errorf("connections = %v, want empty object", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer"}`)
+	})
+	empty := map[string][]string{}
+	if _, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Connections: &empty}, ""); err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+}
+
+func TestCreateAgentOmitsUnsetConnections(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if _, ok := body["connections"]; ok {
+			t.Errorf("connections = %v, want omitted", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer"}`)
+	})
+	if _, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer"}, ""); err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+}
+
 func TestDeleteAgentUsesIDPath(t *testing.T) {
 	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/api/chats/agents/a2" {

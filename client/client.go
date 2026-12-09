@@ -506,6 +506,7 @@ type AgentTaskWrite struct {
 // AgentTask is a saved agent task as LocalAI reports it.
 type AgentTask struct {
 	ID          string    `json:"id"`
+	Owner       string    `json:"owner,omitempty"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	Model       string    `json:"model"`
@@ -516,35 +517,40 @@ type AgentTask struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// CreateAgentTask saves a new task and returns its ID.
-func (c *Client) CreateAgentTask(ctx context.Context, task AgentTaskWrite) (string, error) {
+// CreateAgentTask saves a new task and returns its ID. When userID is set, an
+// administrator-scoped request is made on behalf of that user (?user_id=);
+// LocalAI's task routes honour EffectiveUserID the same way as agents.
+func (c *Client) CreateAgentTask(ctx context.Context, task AgentTaskWrite, userID string) (string, error) {
 	var out struct {
 		ID string `json:"id"`
 	}
-	if err := c.do(ctx, http.MethodPost, "/api/agent/tasks", task, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, projectPath("/api/agent/tasks", userID), task, &out); err != nil {
 		return "", err
 	}
 	return out.ID, nil
 }
 
-// GetAgentTask returns one saved task by ID.
-func (c *Client) GetAgentTask(ctx context.Context, id string) (*AgentTask, error) {
+// GetAgentTask returns one saved task by ID. When userID is set, an
+// administrator-scoped request is made on behalf of that user.
+func (c *Client) GetAgentTask(ctx context.Context, id, userID string) (*AgentTask, error) {
 	var out AgentTask
-	if err := c.do(ctx, http.MethodGet, "/api/agent/tasks/"+url.PathEscape(id), nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, projectPath("/api/agent/tasks/"+url.PathEscape(id), userID), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// UpdateAgentTask replaces every field of a saved task.
-func (c *Client) UpdateAgentTask(ctx context.Context, id string, task AgentTaskWrite) error {
-	return c.do(ctx, http.MethodPut, "/api/agent/tasks/"+url.PathEscape(id), task, nil)
+// UpdateAgentTask replaces every field of a saved task. When userID is set, an
+// administrator-scoped request is made on behalf of that user.
+func (c *Client) UpdateAgentTask(ctx context.Context, id string, task AgentTaskWrite, userID string) error {
+	return c.do(ctx, http.MethodPut, projectPath("/api/agent/tasks/"+url.PathEscape(id), userID), task, nil)
 }
 
 // DeleteAgentTask deletes a saved task. Its past jobs stay until their retention
-// passes.
-func (c *Client) DeleteAgentTask(ctx context.Context, id string) error {
-	return c.do(ctx, http.MethodDelete, "/api/agent/tasks/"+url.PathEscape(id), nil, nil)
+// passes. When userID is set, an administrator-scoped request is made on behalf
+// of that user.
+func (c *Client) DeleteAgentTask(ctx context.Context, id, userID string) error {
+	return c.do(ctx, http.MethodDelete, projectPath("/api/agent/tasks/"+url.PathEscape(id), userID), nil, nil)
 }
 
 // TriggerWrite is the body that creates or replaces a chat trigger. A trigger

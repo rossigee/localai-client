@@ -549,7 +549,7 @@ func TestCreateAgentTaskReturnsID(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, `{"id":"t1"}`)
 	})
-	id, err := c.CreateAgentTask(context.Background(), AgentTaskWrite{Name: "digest", Prompt: "Summarise the inbox"})
+	id, err := c.CreateAgentTask(context.Background(), AgentTaskWrite{Name: "digest", Prompt: "Summarise the inbox"}, "")
 	if err != nil {
 		t.Fatalf("CreateAgentTask: %v", err)
 	}
@@ -565,7 +565,7 @@ func TestGetAgentTaskReadsFields(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"id":"t1","name":"digest","description":"","model":"m1","prompt":"p","enabled":false,"created_at":"2026-11-15T00:00:00Z","updated_at":"2026-11-15T00:00:00Z"}`)
 	})
-	task, err := c.GetAgentTask(context.Background(), "t1")
+	task, err := c.GetAgentTask(context.Background(), "t1", "")
 	if err != nil {
 		t.Fatalf("GetAgentTask: %v", err)
 	}
@@ -581,7 +581,7 @@ func TestUpdateAgentTaskPutsFullBody(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"message":"Task updated"}`)
 	})
-	if err := c.UpdateAgentTask(context.Background(), "t1", AgentTaskWrite{Name: "digest", Prompt: "p"}); err != nil {
+	if err := c.UpdateAgentTask(context.Background(), "t1", AgentTaskWrite{Name: "digest", Prompt: "p"}, ""); err != nil {
 		t.Fatalf("UpdateAgentTask: %v", err)
 	}
 }
@@ -593,8 +593,79 @@ func TestDeleteAgentTaskUsesIDPath(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"message":"Task deleted"}`)
 	})
-	if err := c.DeleteAgentTask(context.Background(), "t1"); err != nil {
+	if err := c.DeleteAgentTask(context.Background(), "t1", ""); err != nil {
 		t.Fatalf("DeleteAgentTask: %v", err)
+	}
+}
+
+func TestAgentTaskOwnerScopeAddsUserID(t *testing.T) {
+	cases := []struct {
+		name     string
+		method   string
+		path     string
+		response string
+		call     func(*Client) error
+	}{
+		{
+			name:     "create",
+			method:   http.MethodPost,
+			path:     "/api/agent/tasks",
+			response: `{"id":"t2"}`,
+			call: func(c *Client) error {
+				_, err := c.CreateAgentTask(context.Background(), AgentTaskWrite{Name: "digest", Prompt: "p"}, "alice")
+				return err
+			},
+		},
+		{
+			name:     "get",
+			method:   http.MethodGet,
+			path:     "/api/agent/tasks/t1",
+			response: `{"id":"t1","owner":"alice","name":"digest","prompt":"p"}`,
+			call: func(c *Client) error {
+				_, err := c.GetAgentTask(context.Background(), "t1", "alice")
+				return err
+			},
+		},
+		{
+			name:     "update",
+			method:   http.MethodPut,
+			path:     "/api/agent/tasks/t1",
+			response: `{"message":"Task updated"}`,
+			call: func(c *Client) error {
+				return c.UpdateAgentTask(context.Background(), "t1", AgentTaskWrite{Name: "digest", Prompt: "p"}, "alice")
+			},
+		},
+		{
+			name:     "delete",
+			method:   http.MethodDelete,
+			path:     "/api/agent/tasks/t1",
+			response: `{"message":"Task deleted"}`,
+			call: func(c *Client) error {
+				return c.DeleteAgentTask(context.Background(), "t1", "alice")
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != tc.method {
+					t.Errorf("method = %s, want %s", r.Method, tc.method)
+				}
+				if r.URL.Path != tc.path {
+					t.Errorf("path = %s, want %s", r.URL.Path, tc.path)
+				}
+				if got := r.URL.Query().Get("user_id"); got != "alice" {
+					t.Errorf("user_id = %q, want alice", got)
+				}
+				if tc.method == http.MethodPost {
+					w.WriteHeader(http.StatusCreated)
+				}
+				_, _ = io.WriteString(w, tc.response)
+			})
+			if err := tc.call(c); err != nil {
+				t.Fatalf("call: %v", err)
+			}
+		})
 	}
 }
 

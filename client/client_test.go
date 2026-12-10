@@ -190,18 +190,88 @@ func TestCreateAgentSendsWriteBody(t *testing.T) {
 		if body["name"] != "reviewer" || body["model"] != "m1" {
 			t.Errorf("body = %v, want name and model", body)
 		}
+		acts, _ := body["builtins"].([]any)
+		if len(acts) != 1 || acts[0] != "act.spend" {
+			t.Errorf("builtins = %v, want [act.spend]", body["builtins"])
+		}
 		if _, ok := body["kb"]; ok {
 			t.Errorf("body carries a kb key, which the chats API does not have")
 		}
 		w.WriteHeader(http.StatusCreated)
-		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","model":"m1"}`)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","model":"m1","builtins":["act.spend"]}`)
 	})
-	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Model: "m1", Collections: []string{"docs"}}, "")
+	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Model: "m1", Collections: []string{"docs"}, Builtins: []string{"act.spend"}}, "")
 	if err != nil {
 		t.Fatalf("CreateAgent: %v", err)
 	}
 	if out.ID != "a2" {
 		t.Errorf("ID = %q, want a2", out.ID)
+	}
+	if len(out.Builtins) != 1 || out.Builtins[0] != "act.spend" {
+		t.Errorf("Builtins = %v, want [act.spend]", out.Builtins)
+	}
+}
+
+func TestCreateAgentSendsConnections(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok {
+			t.Fatalf("connections = %v, want object", body["connections"])
+		}
+		mail, _ := conns["mail"].([]any)
+		if len(mail) != 1 || mail[0] != "b1" {
+			t.Errorf("connections.mail = %v, want [b1]", conns["mail"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer","connections":{"mail":["b1"]}}`)
+	})
+	conns := map[string][]string{"mail": {"b1"}}
+	out, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Connections: &conns}, "")
+	if err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+	if got := out.Connections["mail"]; len(got) != 1 || got[0] != "b1" {
+		t.Errorf("Connections = %v, want mail:[b1]", out.Connections)
+	}
+}
+
+func TestCreateAgentSendsEmptyConnectionsToClear(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok || len(conns) != 0 {
+			t.Errorf("connections = %v, want empty object", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer"}`)
+	})
+	empty := map[string][]string{}
+	if _, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer", Connections: &empty}, ""); err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+}
+
+func TestCreateAgentOmitsUnsetConnections(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if _, ok := body["connections"]; ok {
+			t.Errorf("connections = %v, want omitted", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a2","name":"reviewer"}`)
+	})
+	if _, err := c.CreateAgent(context.Background(), AgentWrite{Name: "reviewer"}, ""); err != nil {
+		t.Fatalf("CreateAgent: %v", err)
 	}
 }
 
